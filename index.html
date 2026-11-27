@@ -1,0 +1,1835 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Fuel Control Panel — 3D Interactive Simulator</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: #0b0e13;
+      color: #e6edf3;
+      font-family: Consolas, "Courier New", monospace;
+      display: flex;
+      height: 100vh;
+      overflow: hidden;
+    }
+    #canvas-wrap {
+      flex: 1;
+      position: relative;
+    }
+    #hud {
+      width: 356px;
+      background: #121720;
+      border-left: 1px solid #263042;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      overflow-y: auto;
+    }
+    h1 { font-size: 14px; letter-spacing: 0.6px; color: #9ecbff; }
+    .sub { font-size: 11px; color: #8b949e; }
+    .sec-title {
+      font-size: 10px;
+      font-weight: bold;
+      letter-spacing: 0.8px;
+      color: #79c0ff;
+      text-transform: uppercase;
+      margin-top: 4px;
+      padding-bottom: 3px;
+      border-bottom: 1px solid #1f293a;
+    }
+    .sec-group {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+    .btn {
+      width: 100%;
+      padding: 7px 9px;
+      border: 1px solid #303b4e;
+      background: #1a2230;
+      color: #e6edf3;
+      font-family: inherit;
+      font-size: 11px;
+      cursor: pointer;
+      text-align: left;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-radius: 4px;
+    }
+    .btn:hover { border-color: #58a6ff; }
+    .btn.test-btn {
+      background: #24181a;
+      border-color: #ff3333;
+      color: #ff6b6b;
+      justify-content: center;
+      font-weight: bold;
+      padding: 9px 10px;
+      font-size: 12px;
+    }
+    .btn.test-btn.active {
+      background: #ff3333;
+      color: #0b0e13;
+    }
+    .btn.fuel-toggle-btn {
+      background: #142234;
+      border-color: #388bfd;
+      color: #79c0ff;
+      font-weight: bold;
+    }
+    .st-on { color: #00ff41; font-weight: bold; }
+    .st-warn { color: #ffb347; font-weight: bold; }
+    .st-off { color: #ff4d4d; font-weight: bold; }
+    .box {
+      background: #0d1117;
+      border: 1px solid #212936;
+      border-radius: 4px;
+      padding: 8px;
+      font-size: 11px;
+      line-height: 1.5;
+    }
+    .cond-box {
+      background: #0d1117;
+      border: 1px solid #263042;
+      border-radius: 4px;
+      padding: 8px;
+      font-size: 10px;
+      line-height: 1.55;
+      color: #b1bac4;
+    }
+    #fuel-drawer {
+      background: #07090d;
+      border: 1px solid #303b4e;
+      border-radius: 6px;
+      padding: 10px;
+      display: none;
+      flex-direction: column;
+      gap: 8px;
+    }
+    #fuel-drawer.open {
+      display: flex;
+    }
+    #fuel-gauge-canvas {
+      width: 100%;
+      height: auto;
+      display: block;
+      background: #000000;
+      border: 1px solid #212936;
+      border-radius: 4px;
+    }
+    .slider-row {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      font-size: 11px;
+    }
+    .slider-head {
+      display: flex;
+      justify-content: space-between;
+      color: #c9d1d9;
+    }
+    .slider-row input[type="range"] {
+      width: 100%;
+      accent-color: #58a6ff;
+      cursor: pointer;
+    }
+    .preset-row {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 4px;
+    }
+    .preset-btn {
+      padding: 5px 4px;
+      background: #161d29;
+      border: 1px solid #303b4e;
+      color: #c9d1d9;
+      font-family: inherit;
+      font-size: 10px;
+      border-radius: 3px;
+      cursor: pointer;
+      text-align: center;
+    }
+    .preset-btn:hover {
+      border-color: #58a6ff;
+      color: #ffffff;
+    }
+    /* Eşik Geçiş Popup Bildirimi */
+    #alert-popup {
+      position: absolute;
+      top: 14px;
+      left: 14px;
+      max-width: 440px;
+      background: rgba(18, 23, 32, 0.96);
+      border: 1px solid #ffb347;
+      border-left: 5px solid #ff9f1c;
+      color: #f0f6fc;
+      padding: 10px 14px;
+      border-radius: 6px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.65);
+      font-size: 11px;
+      line-height: 1.5;
+      z-index: 25;
+      display: none;
+    }
+    #alert-popup .pop-title {
+      font-size: 11px;
+      font-weight: bold;
+      color: #ffb347;
+      margin-bottom: 3px;
+      letter-spacing: 0.4px;
+    }
+    #err {
+      position: absolute;
+      left: 12px;
+      bottom: 12px;
+      background: rgba(255, 51, 51, 0.15);
+      border: 1px solid #ff3333;
+      color: #ff8585;
+      padding: 8px 10px;
+      font-size: 11px;
+      border-radius: 4px;
+      display: none;
+      max-width: 60%;
+    }
+  </style>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div id="canvas-wrap">
+    <div id="alert-popup"></div>
+    <div id="err"></div>
+  </div>
+
+  <aside id="hud">
+    <div>
+      <h1>FUEL CONTROL PANEL</h1>
+      <div class="sub">Sol tık: Switch/Durum | Anons basılı tut: Test | Sürükle: Orbit</div>
+    </div>
+
+    <button id="btnTest" class="btn test-btn">PRESS TO TEST (ANNUNCIATORS)</button>
+    <div style="display:grid; grid-template-columns: 1fr 1fr; gap:6px;">
+      <button id="btnFront" class="btn" style="justify-content:center; font-weight:bold;">RESET VIEW</button>
+      <button id="btnFuelMenu" class="btn fuel-toggle-btn" style="justify-content:center;">FUEL KG PANEL</button>
+    </div>
+
+    <!-- Açılır Yakıt Miktarı, Yükleme ve DU Uyarı Paneli -->
+    <div id="fuel-drawer">
+      <canvas id="fuel-gauge-canvas" width="332" height="292"></canvas>
+
+      <div class="slider-row">
+        <div class="slider-head">
+          <span>CENTER TANK (Max 12200)</span>
+          <strong id="lbl-ctr" style="color:#79c0ff;">4000 KG</strong>
+        </div>
+        <input type="range" id="rng-ctr" min="0" max="12200" step="1" value="4000" />
+      </div>
+
+      <div class="slider-row">
+        <div class="slider-head">
+          <span>MAIN 1 (L) (Max 3900)</span>
+          <strong id="lbl-m1" style="color:#79c0ff;">3900 KG</strong>
+        </div>
+        <input type="range" id="rng-m1" min="0" max="3900" step="1" value="3900" />
+      </div>
+
+      <div class="slider-row">
+        <div class="slider-head">
+          <span>MAIN 2 (R) (Max 3900)</span>
+          <strong id="lbl-m2" style="color:#79c0ff;">3900 KG</strong>
+        </div>
+        <input type="range" id="rng-m2" min="0" max="3900" step="1" value="3900" />
+      </div>
+
+      <div class="slider-row">
+        <div class="slider-head">
+          <span>PREDICTED BURN TO DEST</span>
+          <strong id="lbl-burn" style="color:#ffb347;">9500 KG</strong>
+        </div>
+        <input type="range" id="rng-burn" min="0" max="22000" step="1" value="9500" />
+      </div>
+
+      <div class="slider-row">
+        <div class="slider-head">
+          <span>ENTERED RESERVES</span>
+          <strong id="lbl-rsv" style="color:#79c0ff;">1500 KG</strong>
+        </div>
+        <input type="range" id="rng-rsv" min="0" max="6000" step="1" value="1500" />
+      </div>
+
+      <div class="preset-row">
+        <button class="preset-btn" id="pre-empty">0 KG (BOŞ)</button>
+        <button class="preset-btn" id="pre-lowctr">CTR &lt;480 KG</button>
+        <button class="preset-btn" id="pre-full">FULL 20000 KG</button>
+      </div>
+    </div>
+
+    <div id="hud-sections" style="display:flex; flex-direction:column; gap:8px;"></div>
+
+    <div class="cond-box" id="conditions-summary"></div>
+
+    <div class="box" id="status-log">
+      Model bekleniyor: <code>FuelControlPanel.glb</code>
+    </div>
+  </aside>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+    import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+
+    const wrap = document.getElementById('canvas-wrap');
+    const alertPopup = document.getElementById('alert-popup');
+    const errBox = document.getElementById('err');
+    const hudSectionsEl = document.getElementById('hud-sections');
+    const condBoxEl = document.getElementById('conditions-summary');
+    const logEl = document.getElementById('status-log');
+    const btnTest = document.getElementById('btnTest');
+    const btnFront = document.getElementById('btnFront');
+    const btnFuelMenu = document.getElementById('btnFuelMenu');
+    const fuelDrawer = document.getElementById('fuel-drawer');
+    const fuelCanvas = document.getElementById('fuel-gauge-canvas');
+    const fuelCtx = fuelCanvas.getContext('2d');
+
+    const rngCtr = document.getElementById('rng-ctr');
+    const rngM1 = document.getElementById('rng-m1');
+    const rngM2 = document.getElementById('rng-m2');
+    const rngBurn = document.getElementById('rng-burn');
+    const rngRsv = document.getElementById('rng-rsv');
+    const lblCtr = document.getElementById('lbl-ctr');
+    const lblM1 = document.getElementById('lbl-m1');
+    const lblM2 = document.getElementById('lbl-m2');
+    const lblBurn = document.getElementById('lbl-burn');
+    const lblRsv = document.getElementById('lbl-rsv');
+
+    let popupTimer = null;
+
+    function triggerThresholdPopup(titleText, detailHtml) {
+      alertPopup.innerHTML = `<div class="pop-title">${titleText}</div><div>${detailHtml}</div>`;
+      alertPopup.style.display = 'block';
+      logEl.innerHTML = `<span class="st-warn">${titleText}:</span> ${detailHtml}`;
+      if (popupTimer) clearTimeout(popupTimer);
+      popupTimer = setTimeout(() => {
+        alertPopup.style.display = 'none';
+      }, 4800);
+    }
+
+    function showErr(msg) {
+      errBox.style.display = 'block';
+      errBox.textContent = msg;
+      logEl.innerHTML = `<span class="st-off">HATA:</span> ${msg}`;
+    }
+
+    window.addEventListener('error', (e) => showErr(e.message || 'Script hatası'));
+    window.addEventListener('unhandledrejection', (e) => showErr(e.reason?.message || 'Promise hatası'));
+
+    // Yakıt Kapasite & Uyarı Sabitleri (KG)
+    const MAX_WING_KG = 3900;
+    const MAX_TOTAL_KG = 20000;
+    const MAX_CTR_KG = 12200;
+    const CTR_LOW_PRESS_THRESHOLD_KG = 480;
+
+    // 2. FUEL LOW (<907 kg giriş, >1133 kg çıkış)
+    const FUEL_LOW_ENTER_KG = 907;
+    const FUEL_LOW_CLEAR_KG = 1133;
+
+    // 3. FUEL CONFIG (>725 kg center tank giriş, <363 kg çıkış)
+    const FUEL_CONFIG_ENTER_CTR_KG = 725;
+    const FUEL_CONFIG_CLEAR_CTR_KG = 363;
+
+    // 4. FUEL IMBALANCE (>453 kg fark giriş, <91 kg fark çıkış)
+    const IMBAL_ENTER_KG = 453;
+    const IMBAL_CLEAR_KG = 91;
+
+    // 7. INSUFFICIENT FUEL (907 kg rezerv eşiği)
+    const INSUFF_RESERVE_KG = 907;
+
+    const fuelQty = {
+      ctr: 4000,
+      m1: 3900,
+      m2: 3900
+    };
+
+    const alertFlags = {
+      fuelFlow1: false,
+      fuelFlow2: false,
+      fuelDisagree: false,
+      predictedBurnKg: 9500,
+      enteredReservesKg: 1500
+    };
+
+    const tankAlertLatches = {
+      m1Low: false,
+      m2Low: false,
+      ctrConfig: false,
+      imbalActive: false,
+      ctrLowPress: false
+    };
+
+    function getTotalFuelKg() {
+      return fuelQty.ctr + fuelQty.m1 + fuelQty.m2;
+    }
+
+    function updateTankAlertLatches(announceChanges = false) {
+      const prev = { ...tankAlertLatches };
+      const diffWing = Math.abs(fuelQty.m1 - fuelQty.m2);
+      const events = [];
+
+      // Center LOW PRESSURE (<480 kg)
+      const nextCtrLowPress = fuelQty.ctr < CTR_LOW_PRESS_THRESHOLD_KG;
+      if (nextCtrLowPress !== prev.ctrLowPress) {
+        events.push(
+          nextCtrLowPress
+            ? `CTR yakıtı <strong>${fuelQty.ctr} kg</strong> (<strong>480 kg</strong> eşiğinin altında) → Center pompalar <strong>LOW PRESSURE</strong>.`
+            : `CTR yakıtı <strong>${fuelQty.ctr} kg</strong> (<strong>480 kg</strong> eşiğine/üzerine çıktı) → Center 480 kg altı LOW PRESSURE kalktı.`
+        );
+      }
+      tankAlertLatches.ctrLowPress = nextCtrLowPress;
+
+      // 2. FUEL LOW (M1: <907 giriş, >1133 çıkış)
+      if (fuelQty.m1 < FUEL_LOW_ENTER_KG && !prev.m1Low) {
+        tankAlertLatches.m1Low = true;
+        events.push(`MAIN 1 yakıtı <strong>${fuelQty.m1} kg</strong> (<strong>907 kg</strong> altına indi) → <strong>LOW</strong> uyarısı açıldı.`);
+      } else if (fuelQty.m1 > FUEL_LOW_CLEAR_KG && prev.m1Low) {
+        tankAlertLatches.m1Low = false;
+        events.push(`MAIN 1 yakıtı <strong>${fuelQty.m1} kg</strong> (<strong>1133 kg</strong> üzerine çıktı) → <strong>LOW</strong> uyarısı kapandı.`);
+      }
+
+      // 2. FUEL LOW (M2: <907 giriş, >1133 çıkış)
+      if (fuelQty.m2 < FUEL_LOW_ENTER_KG && !prev.m2Low) {
+        tankAlertLatches.m2Low = true;
+        events.push(`MAIN 2 yakıtı <strong>${fuelQty.m2} kg</strong> (<strong>907 kg</strong> altına indi) → <strong>LOW</strong> uyarısı açıldı.`);
+      } else if (fuelQty.m2 > FUEL_LOW_CLEAR_KG && prev.m2Low) {
+        tankAlertLatches.m2Low = false;
+        events.push(`MAIN 2 yakıtı <strong>${fuelQty.m2} kg</strong> (<strong>1133 kg</strong> üzerine çıktı) → <strong>LOW</strong> uyarısı kapandı.`);
+      }
+
+      // 3. FUEL CONFIG (>725 kg giriş, <363 kg çıkış)
+      const anyEngineRunning = Boolean(engineControls[1]?.startLeverIdle || engineControls[2]?.startLeverIdle);
+      const anyCtrPumpOn = Boolean(switches['PumpSwitch_CTR_L']?.isOn || switches['PumpSwitch_CTR_R']?.isOn);
+
+      if (prev.ctrConfig) {
+        if ((!anyEngineRunning) || (fuelQty.ctr < FUEL_CONFIG_CLEAR_CTR_KG) || anyCtrPumpOn) {
+          tankAlertLatches.ctrConfig = false;
+          const reason = fuelQty.ctr < FUEL_CONFIG_CLEAR_CTR_KG
+            ? `CTR <strong>${fuelQty.ctr} kg</strong> (<strong>363 kg</strong> altına indi)`
+            : anyCtrPumpOn
+              ? 'bir Center pompa ON yapıldı'
+              : 'motorlar durduruldu';
+          events.push(`${reason} → <strong>CONFIG</strong> uyarısı söndü.`);
+        }
+      } else {
+        if (anyEngineRunning && (fuelQty.ctr > FUEL_CONFIG_ENTER_CTR_KG) && (!anyCtrPumpOn)) {
+          tankAlertLatches.ctrConfig = true;
+          events.push(`Motor çalışırken CTR <strong>${fuelQty.ctr} kg</strong> (<strong>725 kg</strong> üzerinde) ve CTR pompalar OFF → <strong>CONFIG</strong> uyarısı açıldı.`);
+        }
+      }
+
+      // 4. FUEL IMBALANCE (>453 kg fark giriş, <91 kg fark çıkış; yerde inhibe)
+      if (isOnGround) {
+        if (prev.imbalActive) {
+          events.push(`Uçak yerde (ON GND) → <strong>IMBAL</strong> inhibe edildi.`);
+        }
+        tankAlertLatches.imbalActive = false;
+      } else if (diffWing < IMBAL_CLEAR_KG && prev.imbalActive) {
+        tankAlertLatches.imbalActive = false;
+        events.push(`Ana tank farkı <strong>${diffWing} kg</strong> (<strong>91 kg</strong> altına indi) → <strong>IMBAL</strong> uyarısı söndü.`);
+      } else if (diffWing > IMBAL_ENTER_KG && !prev.imbalActive) {
+        tankAlertLatches.imbalActive = true;
+        events.push(`Havada ana tank farkı <strong>${diffWing} kg</strong> (<strong>453 kg</strong> aşıldı) → düşük tankta <strong>IMBAL</strong> açıldı.`);
+      }
+
+      if (announceChanges && events.length > 0) {
+        triggerThresholdPopup(
+          `YAKIT EŞİĞİ / DURUM DEĞİŞTİ (CTR:${fuelQty.ctr} | M1:${fuelQty.m1} | M2:${fuelQty.m2})`,
+          events.join('<br/>')
+        );
+      }
+    }
+
+    function setFuelQuantities(targetCtr, targetM1, targetM2, changedKey = null, announceChanges = true) {
+      let m1 = Math.max(0, Math.min(MAX_WING_KG, Math.round(targetM1)));
+      let m2 = Math.max(0, Math.min(MAX_WING_KG, Math.round(targetM2)));
+      let ctr = Math.max(0, Math.min(MAX_CTR_KG, Math.round(targetCtr)));
+
+      const total = ctr + m1 + m2;
+      if (total > MAX_TOTAL_KG) {
+        const excess = total - MAX_TOTAL_KG;
+        if (changedKey === 'ctr') ctr = Math.max(0, ctr - excess);
+        else if (changedKey === 'm1') m1 = Math.max(0, m1 - excess);
+        else if (changedKey === 'm2') m2 = Math.max(0, m2 - excess);
+        else ctr = Math.max(0, ctr - excess);
+      }
+
+      fuelQty.ctr = ctr;
+      fuelQty.m1 = m1;
+      fuelQty.m2 = m2;
+
+      rngCtr.value = String(ctr);
+      rngM1.value = String(m1);
+      rngM2.value = String(m2);
+      lblCtr.textContent = `${ctr} KG`;
+      lblM1.textContent = `${m1} KG`;
+      lblM2.textContent = `${m2} KG`;
+
+      updateTankAlertLatches(announceChanges);
+      drawFuelQuantityDisplay();
+      refreshAnnunciators();
+      refreshConditionsSummary();
+    }
+
+    function drawSingleTankArc(ctx, cx, cy, r, labelTop, valueKg, maxKg, opts = {}) {
+      const { isAmber = false, bottomTag = '' } = opts;
+      const startAngle = (135 * Math.PI) / 180;
+      const sweepTotal = (270 * Math.PI) / 180;
+      const endAngle = startAngle + sweepTotal;
+      const ratio = Math.max(0, Math.min(1, maxKg > 0 ? valueKg / maxKg : 0));
+
+      ctx.save();
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = isAmber ? '#ffaa00' : '#d0d7de';
+      ctx.beginPath();
+      ctx.arc(cx, cy, r, startAngle, endAngle);
+      ctx.stroke();
+
+      const ticks = 10;
+      for (let i = 0; i <= ticks; i++) {
+        const a = startAngle + (sweepTotal * i) / ticks;
+        const innerR = i % 5 === 0 ? r - 10 : r - 6;
+        ctx.beginPath();
+        ctx.moveTo(cx + Math.cos(a) * innerR, cy + Math.sin(a) * innerR);
+        ctx.lineTo(cx + Math.cos(a) * r, cy + Math.sin(a) * r);
+        ctx.strokeStyle = isAmber ? '#ffaa00' : '#e6edf3';
+        ctx.lineWidth = i % 5 === 0 ? 2 : 1.2;
+        ctx.stroke();
+      }
+
+      if (ratio > 0.002) {
+        ctx.beginPath();
+        ctx.arc(cx, cy, r - 4.5, startAngle, startAngle + sweepTotal * ratio);
+        ctx.strokeStyle = isAmber ? '#ff9f1c' : '#f0f6fc';
+        ctx.lineWidth = 6.5;
+        ctx.stroke();
+      }
+
+      ctx.fillStyle = '#38bdf8';
+      ctx.font = 'bold 13px Consolas, monospace';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(labelTop, cx, cy - 16);
+
+      const strVal = String(Math.round(valueKg));
+      if (strVal.length >= 4) {
+        const lead = strVal.slice(0, strVal.length - 3);
+        const tail = strVal.slice(strVal.length - 3);
+        ctx.fillStyle = isAmber ? '#ffaa00' : '#ffffff';
+        ctx.font = 'bold 20px Consolas, monospace';
+        const leadW = ctx.measureText(lead).width;
+        ctx.font = 'bold 15px Consolas, monospace';
+        const tailW = ctx.measureText(tail).width;
+        const startX = cx - (leadW + tailW) / 2;
+
+        ctx.textAlign = 'left';
+        ctx.font = 'bold 20px Consolas, monospace';
+        ctx.fillText(lead, startX, cy + 5);
+        ctx.font = 'bold 15px Consolas, monospace';
+        ctx.fillText(tail, startX + leadW, cy + 6);
+      } else {
+        ctx.fillStyle = isAmber ? '#ffaa00' : '#ffffff';
+        ctx.font = 'bold 18px Consolas, monospace';
+        ctx.textAlign = 'center';
+        ctx.fillText(strVal, cx, cy + 5);
+      }
+
+      if (bottomTag) {
+        ctx.fillStyle = '#ffaa00';
+        ctx.font = 'bold 12px Consolas, monospace';
+        ctx.textAlign = 'center';
+        ctx.fillText(bottomTag, cx, cy + 23);
+      }
+      ctx.restore();
+    }
+
+    function drawFuelQuantityDisplay() {
+      const w = fuelCanvas.width;
+      const h = fuelCanvas.height;
+      fuelCtx.fillStyle = '#000000';
+      fuelCtx.fillRect(0, 0, w, h);
+
+      if (!isAircraftPowered) {
+        fuelCtx.fillStyle = '#30363d';
+        fuelCtx.font = 'bold 12px Consolas, monospace';
+        fuelCtx.textAlign = 'center';
+        fuelCtx.fillText('FUEL QTY IND — NO AC/DC POWER', w / 2, h / 2);
+        return;
+      }
+
+      updateTankAlertLatches(false);
+
+      const totalKg = getTotalFuelKg();
+      const ctrAmber = tankAlertLatches.ctrConfig || tankAlertLatches.ctrLowPress;
+      const ctrTag = tankAlertLatches.ctrConfig ? 'CONFIG' : '';
+
+      const m1Lower = fuelQty.m1 <= fuelQty.m2;
+      const m1Tag = tankAlertLatches.m1Low
+        ? 'LOW'
+        : (tankAlertLatches.imbalActive && m1Lower ? 'IMBAL' : '');
+      const m2Tag = tankAlertLatches.m2Low
+        ? 'LOW'
+        : (tankAlertLatches.imbalActive && !m1Lower ? 'IMBAL' : '');
+
+      const m1Amber = Boolean(m1Tag);
+      const m2Amber = Boolean(m2Tag);
+
+      if (alertFlags.fuelFlow1) {
+        fuelCtx.fillStyle = '#ffaa00';
+        fuelCtx.font = 'bold 11px Consolas, monospace';
+        fuelCtx.textAlign = 'left';
+        fuelCtx.fillText('FUEL FLOW', 12, 16);
+      }
+      if (alertFlags.fuelFlow2) {
+        fuelCtx.fillStyle = '#ffaa00';
+        fuelCtx.font = 'bold 11px Consolas, monospace';
+        fuelCtx.textAlign = 'right';
+        fuelCtx.fillText('FUEL FLOW', w - 12, 16);
+      }
+
+      drawSingleTankArc(fuelCtx, w * 0.5, 68, 46, 'CTR', fuelQty.ctr, MAX_CTR_KG, {
+        isAmber: ctrAmber,
+        bottomTag: ctrTag
+      });
+
+      fuelCtx.fillStyle = '#38bdf8';
+      fuelCtx.font = 'bold 13px Consolas, monospace';
+      fuelCtx.textAlign = 'center';
+      fuelCtx.fillText('FUEL', w * 0.5, 118);
+      fuelCtx.fillText('KG', w * 0.5, 134);
+
+      drawSingleTankArc(fuelCtx, 82, 174, 50, '1', fuelQty.m1, MAX_WING_KG, {
+        isAmber: m1Amber,
+        bottomTag: m1Tag
+      });
+
+      drawSingleTankArc(fuelCtx, w - 82, 174, 50, '2', fuelQty.m2, MAX_WING_KG, {
+        isAmber: m2Amber,
+        bottomTag: m2Tag
+      });
+
+      const totalTons = (totalKg / 1000).toFixed(2);
+      fuelCtx.textAlign = 'left';
+      fuelCtx.fillStyle = '#38bdf8';
+      fuelCtx.font = 'bold 12px Consolas, monospace';
+      fuelCtx.fillText('TOTAL', 12, h - 22);
+
+      fuelCtx.fillStyle = '#ffffff';
+      fuelCtx.font = 'bold 19px Consolas, monospace';
+      fuelCtx.fillText(totalTons, 56, h - 21);
+
+      const usingRsv = alertFlags.predictedBurnKg > (totalKg - alertFlags.enteredReservesKg);
+      const insuffFuel = alertFlags.predictedBurnKg > (totalKg - INSUFF_RESERVE_KG);
+
+      const rightMsgs = [];
+      if (alertFlags.fuelDisagree) rightMsgs.push('FUEL DISAGREE');
+      if (usingRsv) rightMsgs.push('USING RSV FUEL');
+      if (insuffFuel) rightMsgs.push('INSUFFICIENT FUEL');
+
+      fuelCtx.textAlign = 'right';
+      fuelCtx.fillStyle = '#ffaa00';
+      fuelCtx.font = 'bold 11px Consolas, monospace';
+      rightMsgs.forEach((msg, i) => {
+        const yPos = (h - 36) + i * 13;
+        fuelCtx.fillText(msg, w - 12, Math.min(h - 8, yPos));
+      });
+    }
+
+    btnFuelMenu.onclick = () => {
+      const isOpen = fuelDrawer.classList.toggle('open');
+      btnFuelMenu.textContent = isOpen ? 'CLOSE FUEL PANEL' : 'FUEL KG PANEL';
+      if (isOpen) drawFuelQuantityDisplay();
+    };
+
+    rngCtr.addEventListener('input', () => setFuelQuantities(Number(rngCtr.value), fuelQty.m1, fuelQty.m2, 'ctr', true));
+    rngM1.addEventListener('input', () => setFuelQuantities(fuelQty.ctr, Number(rngM1.value), fuelQty.m2, 'm1', true));
+    rngM2.addEventListener('input', () => setFuelQuantities(fuelQty.ctr, fuelQty.m1, Number(rngM2.value), 'm2', true));
+
+    rngBurn.addEventListener('input', () => {
+      alertFlags.predictedBurnKg = Number(rngBurn.value);
+      lblBurn.textContent = `${alertFlags.predictedBurnKg} KG`;
+      drawFuelQuantityDisplay();
+      refreshConditionsSummary();
+    });
+
+    rngRsv.addEventListener('input', () => {
+      alertFlags.enteredReservesKg = Number(rngRsv.value);
+      lblRsv.textContent = `${alertFlags.enteredReservesKg} KG`;
+      drawFuelQuantityDisplay();
+      refreshConditionsSummary();
+    });
+
+    document.getElementById('pre-empty').onclick = () => {
+      setFuelQuantities(0, 0, 0, null, true);
+    };
+    document.getElementById('pre-lowctr').onclick = () => {
+      setFuelQuantities(350, 3900, 3900, null, true);
+    };
+    document.getElementById('pre-full').onclick = () => {
+      setFuelQuantities(12200, 3900, 3900, null, true);
+    };
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x0b0e13);
+
+    const camera = new THREE.PerspectiveCamera(40, Math.max(1, wrap.clientWidth) / Math.max(1, wrap.clientHeight), 0.01, 100);
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setSize(wrap.clientWidth, wrap.clientHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    wrap.appendChild(renderer.domElement);
+
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+
+    scene.add(new THREE.AmbientLight(0xffffff, 1.4));
+    const keyLight = new THREE.DirectionalLight(0xffffff, 2.0);
+    keyLight.position.set(2.5, 2.5, 2.5);
+    scene.add(keyLight);
+    const fillLight = new THREE.DirectionalLight(0xffffff, 1.1);
+    fillLight.position.set(2.0, -1.0, -2.0);
+    scene.add(fillLight);
+
+    const PUMP_SWITCH_NAMES = [
+      'PumpSwitch_CTR_L',
+      'PumpSwitch_CTR_R',
+      'PumpSwitch_Main1_AFT',
+      'PumpSwitch_Main1_FWD',
+      'PumpSwitch_Main2_AFT',
+      'PumpSwitch_Main2_FWD'
+    ];
+
+    const KNOB_CANDIDATES = [
+      'FuelControlKnob',
+      'FuelControlKnob.003',
+      'fuelControlPanelKnob'
+    ];
+
+    const MOMENTARY_ANNUN_NAMES = [
+      'Annun_FILTER_BYP_1',
+      'Annun_FILTER_BYP_2',
+      'Annun_ENG_VALVE_1',
+      'Annun_ENG_VALVE_2',
+      'Annun_SPAR_VALVE_1',
+      'Annun_SPAR_VALVE_2'
+    ];
+
+    const LOW_ANNUN_NAMES = [
+      'Annun_CTR_LOW_L',
+      'Annun_CTR_LOW_R',
+      'Annun_MAIN1_LOW_AFT',
+      'Annun_MAIN1_LOW_FWD',
+      'Annun_MAIN2_LOW_AFT',
+      'Annun_MAIN2_LOW_FWD'
+    ];
+
+    const ALL_PRESSABLE_ANNUN_NAMES = [
+      ...MOMENTARY_ANNUN_NAMES,
+      ...LOW_ANNUN_NAMES,
+      'Annun_XFEED_OPEN'
+    ];
+
+    const NEEDLE_OFF_DEG = 145;
+    const NEEDLE_ON_DEG = 0;
+
+    const FILTER_DP_THRESHOLD_PSID = 11.5;
+    const NG_GND_DELAY_MS = 90000;
+    const ENG_VALVE_TRANSIT_MS = 1800;
+    const SPAR_VALVE_TRANSIT_MS = 1950;
+
+    let activeAxis = 'z';
+    let offDeltaDeg = -15;
+    let onDeltaDeg = 15;
+    let isAircraftPowered = false;
+    let isOnGround = true;
+    let gndSinceMs = performance.now();
+
+    const filterState = {
+      1: { psid: 2.0, signalDisagree: false },
+      2: { psid: 2.0, signalDisagree: false }
+    };
+
+    const engineControls = {
+      1: { startLeverIdle: false, fireSwitchPulled: false },
+      2: { startLeverIdle: false, fireSwitchPulled: false }
+    };
+
+    const valveState = {
+      eng: {
+        1: { commandedClosed: true, valveClosed: true, transitUntil: 0, leverOrFireDisagree: false },
+        2: { commandedClosed: true, valveClosed: true, transitUntil: 0, leverOrFireDisagree: false }
+      },
+      spar: {
+        1: { commandedClosed: true, valveClosed: true, transitUntil: 0, leverOrFireDisagree: false },
+        2: { commandedClosed: true, valveClosed: true, transitUntil: 0, leverOrFireDisagree: false }
+      }
+    };
+
+    const switches = {};
+    const protectedMeshes = new Set();
+    const lockedDarkMeshes = new Set();
+    let activeKnobName = null;
+    let fuelTempNeedle = null;
+    const pressableAnnuns = {};
+    const indicatorGroups = [];
+    let isTesting = false;
+    let modelCenter = new THREE.Vector3();
+    let modelMaxDim = 1;
+
+    const BLINK_DURATION_MS = 1500;
+    const BLINK_PERIOD_MS = 180;
+
+    function isNgGndOver90s(now = performance.now()) {
+      return isOnGround && (now - gndSinceMs >= NG_GND_DELAY_MS);
+    }
+
+    function isFilterBypassActive(filterIdx, now = performance.now()) {
+      const f = filterState[filterIdx];
+      if (!f) return false;
+      const highDiffPress = f.psid > FILTER_DP_THRESHOLD_PSID;
+      const disagreeFault = f.signalDisagree && isNgGndOver90s(now);
+      return highDiffPress || disagreeFault;
+    }
+
+    function applyEngineControlCommand(engIdx, forceTransit = false, now = performance.now()) {
+      const ctrl = engineControls[engIdx];
+      if (!ctrl) return;
+
+      const shouldClose = (!ctrl.startLeverIdle) || ctrl.fireSwitchPulled;
+
+      const engV = valveState.eng[engIdx];
+      const sparV = valveState.spar[engIdx];
+
+      const engChanged = engV.commandedClosed !== shouldClose;
+      const sparChanged = sparV.commandedClosed !== shouldClose;
+
+      engV.commandedClosed = shouldClose;
+      sparV.commandedClosed = shouldClose;
+
+      if (isAircraftPowered) {
+        if (engChanged || forceTransit) engV.transitUntil = now + ENG_VALVE_TRANSIT_MS;
+        if (sparChanged || forceTransit) sparV.transitUntil = now + SPAR_VALVE_TRANSIT_MS;
+      } else {
+        engV.valveClosed = shouldClose;
+        sparV.valveClosed = shouldClose;
+        engV.transitUntil = 0;
+        sparV.transitUntil = 0;
+      }
+    }
+
+    function toggleStartLever(engIdx) {
+      const ctrl = engineControls[engIdx];
+      if (!ctrl) return;
+      ctrl.startLeverIdle = !ctrl.startLeverIdle;
+      applyEngineControlCommand(engIdx, true, performance.now());
+      updateTankAlertLatches(true);
+      drawFuelQuantityDisplay();
+      updateHUD();
+    }
+
+    function toggleFireSwitch(engIdx) {
+      const ctrl = engineControls[engIdx];
+      if (!ctrl) return;
+      ctrl.fireSwitchPulled = !ctrl.fireSwitchPulled;
+      applyEngineControlCommand(engIdx, true, performance.now());
+      drawFuelQuantityDisplay();
+      updateHUD();
+    }
+
+    function getShutoffValveVisualMode(groupKey, idx, now = performance.now()) {
+      const v = valveState[groupKey]?.[idx];
+      if (!v || !isAircraftPowered) return 'off';
+
+      if (now < v.transitUntil || v.leverOrFireDisagree) {
+        return 'bright';
+      }
+
+      v.valveClosed = v.commandedClosed;
+      return v.valveClosed ? 'normal' : 'off';
+    }
+
+    function toggleShutoffDisagree(groupKey, idx) {
+      const v = valveState[groupKey]?.[idx];
+      if (!v) return;
+      v.leverOrFireDisagree = !v.leverOrFireDisagree;
+      updateHUD();
+    }
+
+    function toggleXfeedDisagree() {
+      const knobSw = activeKnobName ? switches[activeKnobName] : null;
+      if (!knobSw) return;
+      knobSw.forceDisagree = !knobSw.forceDisagree;
+      updateHUD();
+    }
+
+    function focusFrontView() {
+      camera.position.set(
+        modelCenter.x + modelMaxDim * 1.45,
+        modelCenter.y + modelMaxDim * 0.05,
+        modelCenter.z + modelMaxDim * 0.35
+      );
+      controls.target.copy(modelCenter);
+      controls.update();
+    }
+
+    if (btnFront) {
+      btnFront.onclick = () => {
+        focusFrontView();
+      };
+    }
+
+    function updateNeedleTarget(snapImmediately = false) {
+      if (!fuelTempNeedle) return;
+      const targetDeg = isAircraftPowered ? NEEDLE_ON_DEG : NEEDLE_OFF_DEG;
+      fuelTempNeedle.targetX = fuelTempNeedle.baseRotX + THREE.MathUtils.degToRad(targetDeg);
+      fuelTempNeedle.isAnimating = !snapImmediately;
+      if (snapImmediately) {
+        fuelTempNeedle.obj.rotation.x = fuelTempNeedle.targetX;
+      }
+    }
+
+    function setAircraftPower(powered) {
+      isAircraftPowered = Boolean(powered);
+      if (!isAircraftPowered) {
+        indicatorGroups.forEach((grp) => {
+          grp.blinkUntil = 0;
+        });
+        ['eng', 'spar'].forEach((gKey) => {
+          [1, 2].forEach((idx) => {
+            valveState[gKey][idx].transitUntil = 0;
+          });
+        });
+      }
+      updateNeedleTarget(false);
+      drawFuelQuantityDisplay();
+      updateHUD();
+    }
+
+    function createLowPressureTexture(lit) {
+      const canvas = document.createElement('canvas');
+      canvas.width = 1024;
+      canvas.height = 512;
+      const ctx = canvas.getContext('2d');
+
+      if (lit) {
+        ctx.fillStyle = '#ff8800';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+        ctx.fillStyle = '#ffffff';
+        ctx.font = 'bold 88px Arial, Helvetica, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('LOW', canvas.width * 0.5, canvas.height * 0.30);
+        ctx.fillText('PRESSURE', canvas.width * 0.5, canvas.height * 0.70);
+      } else {
+        ctx.fillStyle = '#080b0f';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+      }
+
+      const tex = new THREE.CanvasTexture(canvas);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.wrapS = THREE.ClampToEdgeWrapping;
+      tex.wrapT = THREE.ClampToEdgeWrapping;
+      tex.generateMipmaps = false;
+      tex.minFilter = THREE.LinearFilter;
+      tex.magFilter = THREE.LinearFilter;
+      tex.anisotropy = renderer.capabilities.getMaxAnisotropy();
+      tex.needsUpdate = true;
+      return tex;
+    }
+
+    const texLit = createLowPressureTexture(true);
+    const texOff = createLowPressureTexture(false);
+
+    function applyLowTextureToMesh(mesh, lit) {
+      if (protectedMeshes.has(mesh) || lockedDarkMeshes.has(mesh)) return;
+      const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+      mats.forEach((m) => {
+        if (!m) return;
+        m.map = lit ? texLit : texOff;
+        if ('emissiveMap' in m) m.emissiveMap = lit ? texLit : null;
+        if ('emissive' in m) {
+          m.emissive.setHex(lit ? 0xffffff : 0x000000);
+          m.emissiveIntensity = lit ? 0.08 : 0.0;
+        }
+        if ('color' in m) m.color.setHex(lit ? 0xffffff : 0x080b0f);
+        m.needsUpdate = true;
+      });
+    }
+
+    function lockDarkMesh(mesh) {
+      lockedDarkMeshes.add(mesh);
+      const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+      mats.forEach((m) => {
+        if (!m) return;
+        m.map = null;
+        if ('emissiveMap' in m) m.emissiveMap = null;
+        if ('color' in m) m.color.setHex(0x14181e);
+        if ('emissive' in m) {
+          m.emissive.setHex(0x000000);
+          m.emissiveIntensity = 0.0;
+        }
+        m.needsUpdate = true;
+      });
+    }
+
+    function registerPressableAnnun(name, rootObj) {
+      const meshEntries = [];
+      rootObj.traverse((child) => {
+        if (!child.isMesh || lockedDarkMeshes.has(child)) return;
+        if (Array.isArray(child.material)) {
+          child.material = child.material.map((m) => m.clone());
+        } else if (child.material) {
+          child.material = child.material.clone();
+        }
+        const mats = Array.isArray(child.material) ? child.material : [child.material];
+        meshEntries.push({
+          mesh: child,
+          origColor: mats.map((m) => (m && 'color' in m && m.color) ? m.color.clone() : undefined),
+          origEmissive: mats.map((m) => (m && 'emissive' in m && m.emissive) ? m.emissive.clone() : undefined),
+          origEmissiveIntensity: mats.map((m) => (m && 'emissiveIntensity' in m) ? m.emissiveIntensity : undefined)
+        });
+      });
+
+      pressableAnnuns[name] = {
+        name,
+        rootObj,
+        meshes: meshEntries,
+        held: false
+      };
+    }
+
+    function setAnnunVisualMode(entry, mode) {
+      entry.meshes.forEach(({ mesh, origColor, origEmissive, origEmissiveIntensity }) => {
+        if (lockedDarkMeshes.has(mesh)) {
+          lockDarkMesh(mesh);
+          return;
+        }
+        const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+        mats.forEach((m, idx) => {
+          if (!m) return;
+          const hasTexture = Boolean(m.map);
+
+          if (mode === 'off') {
+            if ('color' in m) {
+              m.color.setHex(hasTexture ? 0x666666 : 0x080b0f);
+            }
+            if ('emissive' in m) {
+              m.emissive.setHex(0x000000);
+              m.emissiveIntensity = 0.0;
+            }
+          } else {
+            if ('color' in m) {
+              if (hasTexture) {
+                m.color.setHex(0xffffff);
+              } else if (origColor[idx] !== undefined) {
+                m.color.copy(origColor[idx]);
+                if (mode === 'bright') m.color.offsetHSL(0, 0.05, 0.12);
+              } else {
+                m.color.setHex(mode === 'bright' ? 0x3b82f6 : 0x1d4ed8);
+              }
+            }
+
+            if ('emissive' in m) {
+              if (hasTexture) {
+                m.emissive.setHex(0xffffff);
+              } else if (origEmissive[idx] !== undefined && origEmissive[idx].getHex() !== 0x000000) {
+                m.emissive.copy(origEmissive[idx]);
+              } else if (origColor[idx] !== undefined) {
+                m.emissive.copy(origColor[idx]);
+              } else {
+                m.emissive.setHex(mode === 'bright' ? 0x3b82f6 : 0x1d4ed8);
+              }
+            }
+
+            if ('emissiveIntensity' in m) {
+              const baseEm = origEmissiveIntensity[idx] ?? 0.35;
+              if (hasTexture) {
+                m.emissiveIntensity = mode === 'bright' ? 0.65 : 0.22;
+              } else {
+                m.emissiveIntensity = mode === 'bright' ? 1.15 : 0.22;
+              }
+            }
+          }
+          m.needsUpdate = true;
+        });
+      });
+    }
+
+    function releaseAllPressableAnnuns() {
+      let changed = false;
+      Object.values(pressableAnnuns).forEach((entry) => {
+        if (entry.held) {
+          entry.held = false;
+          changed = true;
+        }
+      });
+      if (changed) {
+        refreshAnnunciators();
+      }
+    }
+
+    function pickPrimaryFaceMesh(rootObj) {
+      const meshes = [];
+      rootObj.traverse((c) => {
+        if (c.isMesh) {
+          if (Array.isArray(c.material)) c.material = c.material.map((m) => m.clone());
+          else if (c.material) c.material = c.material.clone();
+          meshes.push(c);
+        }
+      });
+      if (meshes.length <= 1) return { primary: meshes, secondary: [] };
+
+      const scored = meshes.map((m) => {
+        const b = new THREE.Box3().setFromObject(m);
+        const s = b.getSize(new THREE.Vector3());
+        const c = b.getCenter(new THREE.Vector3());
+        const area = Math.max(s.x * s.y, s.x * s.z, s.y * s.z);
+        return { m, area, xPos: c.x };
+      }).sort((a, b) => b.xPos - a.xPos || b.area - a.area);
+
+      return {
+        primary: [scored[0].m],
+        secondary: scored.slice(1).map((x) => x.m)
+      };
+    }
+
+    function bindLowIndicatorsByNameOrPosition(namedLowObjs, fallbackCandidates) {
+      indicatorGroups.length = 0;
+
+      const byName = (targetName) => {
+        const root = namedLowObjs.find((o) => o.name === targetName);
+        if (!root) return [];
+        const { primary, secondary } = pickPrimaryFaceMesh(root);
+        secondary.forEach((sec) => lockDarkMesh(sec));
+        return primary;
+      };
+
+      const ctrL = byName('Annun_CTR_LOW_L');
+      const ctrR = byName('Annun_CTR_LOW_R');
+      const m1Aft = byName('Annun_MAIN1_LOW_AFT');
+      const m1Fwd = byName('Annun_MAIN1_LOW_FWD');
+      const m2Fwd = byName('Annun_MAIN2_LOW_FWD');
+      const m2Aft = byName('Annun_MAIN2_LOW_AFT');
+
+      const hasNamed = [ctrL, ctrR, m1Aft, m1Fwd, m2Fwd, m2Aft].some((arr) => arr.length > 0);
+      if (hasNamed) {
+        if (ctrL.length) indicatorGroups.push({ name: 'Annun_CTR_LOW_L', meshes: ctrL, swName: 'PumpSwitch_CTR_L', tank: 'ctr', mode: 'blink_on_activate', blinkUntil: 0 });
+        if (ctrR.length) indicatorGroups.push({ name: 'Annun_CTR_LOW_R', meshes: ctrR, swName: 'PumpSwitch_CTR_R', tank: 'ctr', mode: 'blink_on_activate', blinkUntil: 0 });
+        if (m1Aft.length) indicatorGroups.push({ name: 'Annun_MAIN1_LOW_AFT', meshes: m1Aft, swName: 'PumpSwitch_Main1_AFT', tank: 'm1', mode: 'lit_when_off', blinkUntil: 0 });
+        if (m1Fwd.length) indicatorGroups.push({ name: 'Annun_MAIN1_LOW_FWD', meshes: m1Fwd, swName: 'PumpSwitch_Main1_FWD', tank: 'm1', mode: 'lit_when_off', blinkUntil: 0 });
+        if (m2Fwd.length) indicatorGroups.push({ name: 'Annun_MAIN2_LOW_FWD', meshes: m2Fwd, swName: 'PumpSwitch_Main2_FWD', tank: 'm2', mode: 'lit_when_off', blinkUntil: 0 });
+        if (m2Aft.length) indicatorGroups.push({ name: 'Annun_MAIN2_LOW_AFT', meshes: m2Aft, swName: 'PumpSwitch_Main2_AFT', tank: 'm2', mode: 'lit_when_off', blinkUntil: 0 });
+        return;
+      }
+
+      if (fallbackCandidates.length === 0) return;
+
+      const items = fallbackCandidates.map((mesh) => {
+        const b = new THREE.Box3().setFromObject(mesh);
+        const c = b.getCenter(new THREE.Vector3());
+        return { mesh, c };
+      });
+
+      const slots = [];
+      const tol = 0.025;
+      items.forEach((item) => {
+        let slot = slots.find((s) => Math.abs(s.c.y - item.c.y) < tol && Math.abs(s.c.z - item.c.z) < tol);
+        if (!slot) {
+          slot = { c: item.c.clone(), meshes: [] };
+          slots.push(slot);
+        }
+        slot.meshes.push(item.mesh);
+      });
+
+      const sortedByY = [...slots].sort((a, b) => b.c.y - a.c.y);
+      const topTwo = sortedByY.slice(0, 2).sort((a, b) => b.c.z - a.c.z || a.c.x - b.c.x);
+      const bottomFour = sortedByY.slice(2, 6).sort((a, b) => b.c.z - a.c.z || a.c.x - b.c.x);
+
+      if (topTwo[0]) {
+        indicatorGroups.push({ name: 'Annun_CTR_LOW_L', meshes: topTwo[0].meshes, swName: 'PumpSwitch_CTR_L', tank: 'ctr', mode: 'blink_on_activate', blinkUntil: 0 });
+      }
+      if (topTwo[1]) {
+        indicatorGroups.push({ name: 'Annun_CTR_LOW_R', meshes: topTwo[1].meshes, swName: 'PumpSwitch_CTR_R', tank: 'ctr', mode: 'blink_on_activate', blinkUntil: 0 });
+      }
+
+      const bottomDefs = [
+        { sw: 'PumpSwitch_Main1_AFT', tank: 'm1' },
+        { sw: 'PumpSwitch_Main1_FWD', tank: 'm1' },
+        { sw: 'PumpSwitch_Main2_FWD', tank: 'm2' },
+        { sw: 'PumpSwitch_Main2_AFT', tank: 'm2' }
+      ];
+      bottomFour.forEach((slot, idx) => {
+        if (bottomDefs[idx]) {
+          indicatorGroups.push({
+            name: LOW_ANNUN_NAMES[idx + 2],
+            meshes: slot.meshes,
+            swName: bottomDefs[idx].sw,
+            tank: bottomDefs[idx].tank,
+            mode: 'lit_when_off',
+            blinkUntil: 0
+          });
+        }
+      });
+    }
+
+    function triggerCenterBlink(swName) {
+      if (!isAircraftPowered) return;
+      const now = performance.now();
+      indicatorGroups.forEach((grp) => {
+        if (grp.swName === swName && grp.mode === 'blink_on_activate') {
+          grp.blinkUntil = now + BLINK_DURATION_MS;
+        }
+      });
+    }
+
+    function refreshAnnunciators(now = performance.now()) {
+      updateTankAlertLatches(false);
+
+      indicatorGroups.forEach((grp) => {
+        const isHeld = Boolean(grp.name && pressableAnnuns[grp.name]?.held);
+        if (isTesting || isHeld) {
+          grp.meshes.forEach((mesh) => applyLowTextureToMesh(mesh, true));
+          return;
+        }
+
+        if (!isAircraftPowered) {
+          grp.meshes.forEach((mesh) => applyLowTextureToMesh(mesh, false));
+          return;
+        }
+
+        const swOn = Boolean(switches[grp.swName]?.isOn);
+        let lit = false;
+
+        if (grp.tank === 'ctr') {
+          if (tankAlertLatches.ctrLowPress) {
+            lit = true;
+          } else if (grp.mode === 'blink_on_activate') {
+            lit = now < grp.blinkUntil ? (Math.floor(now / BLINK_PERIOD_MS) % 2 === 0) : false;
+          } else {
+            lit = !swOn;
+          }
+        } else if (grp.tank === 'm1') {
+          lit = (!swOn) || (fuelQty.m1 <= 0) || tankAlertLatches.m1Low;
+        } else if (grp.tank === 'm2') {
+          lit = (!swOn) || (fuelQty.m2 <= 0) || tankAlertLatches.m2Low;
+        } else {
+          lit = !swOn;
+        }
+
+        grp.meshes.forEach((mesh) => applyLowTextureToMesh(mesh, lit));
+      });
+
+      const knobSw = activeKnobName ? switches[activeKnobName] : null;
+
+      Object.values(pressableAnnuns).forEach((entry) => {
+        if (LOW_ANNUN_NAMES.includes(entry.name)) return;
+
+        if (isTesting || entry.held) {
+          setAnnunVisualMode(entry, 'bright');
+          return;
+        }
+
+        if (!isAircraftPowered) {
+          setAnnunVisualMode(entry, 'off');
+          return;
+        }
+
+        if (entry.name === 'Annun_XFEED_OPEN') {
+          if (!knobSw) {
+            setAnnunVisualMode(entry, 'off');
+            return;
+          }
+
+          if (knobSw.isAnimating || knobSw.forceDisagree) {
+            setAnnunVisualMode(entry, 'bright');
+          } else if (knobSw.isOn) {
+            setAnnunVisualMode(entry, 'normal');
+          } else {
+            setAnnunVisualMode(entry, 'off');
+          }
+          return;
+        }
+
+        if (entry.name === 'Annun_FILTER_BYP_1') {
+          setAnnunVisualMode(entry, isFilterBypassActive(1, now) ? 'normal' : 'off');
+          return;
+        }
+
+        if (entry.name === 'Annun_FILTER_BYP_2') {
+          setAnnunVisualMode(entry, isFilterBypassActive(2, now) ? 'normal' : 'off');
+          return;
+        }
+
+        if (entry.name === 'Annun_ENG_VALVE_1') {
+          setAnnunVisualMode(entry, getShutoffValveVisualMode('eng', 1, now));
+          return;
+        }
+
+        if (entry.name === 'Annun_ENG_VALVE_2') {
+          setAnnunVisualMode(entry, getShutoffValveVisualMode('eng', 2, now));
+          return;
+        }
+
+        if (entry.name === 'Annun_SPAR_VALVE_1') {
+          setAnnunVisualMode(entry, getShutoffValveVisualMode('spar', 1, now));
+          return;
+        }
+
+        if (entry.name === 'Annun_SPAR_VALVE_2') {
+          setAnnunVisualMode(entry, getShutoffValveVisualMode('spar', 2, now));
+          return;
+        }
+
+        if (MOMENTARY_ANNUN_NAMES.includes(entry.name)) {
+          setAnnunVisualMode(entry, 'off');
+        }
+      });
+    }
+
+    function computeTargets(sw, snapImmediately = false) {
+      sw.obj.rotation.x = sw.baseRot.x;
+      sw.obj.rotation.y = sw.baseRot.y;
+      sw.obj.rotation.z = sw.baseRot.z;
+
+      const axis = sw.axisOverride || activeAxis;
+      const offDeg = sw.isKnob ? 0 : offDeltaDeg;
+      const onDeg = sw.isKnob ? (sw.knobOnDeg ?? -90) : onDeltaDeg;
+
+      const baseVal = sw.baseRot[axis];
+      sw.offVal = baseVal + THREE.MathUtils.degToRad(offDeg);
+      sw.onVal = baseVal + THREE.MathUtils.degToRad(onDeg);
+      sw.targetVal = sw.isOn ? sw.onVal : sw.offVal;
+      sw.isAnimating = !snapImmediately;
+
+      if (snapImmediately) {
+        sw.obj.rotation[axis] = sw.targetVal;
+      }
+    }
+
+    function getAllControlNames() {
+      const knobNames = Object.keys(switches).filter((k) => !PUMP_SWITCH_NAMES.includes(k));
+      return [...PUMP_SWITCH_NAMES, ...knobNames];
+    }
+
+    function makeSection(title) {
+      const wrapDiv = document.createElement('div');
+      wrapDiv.className = 'sec-group';
+      const titleDiv = document.createElement('div');
+      titleDiv.className = 'sec-title';
+      titleDiv.textContent = title;
+      wrapDiv.appendChild(titleDiv);
+      return wrapDiv;
+    }
+
+    function addHudBtn(parent, label, stateText, stateClass, onClick) {
+      const btn = document.createElement('button');
+      btn.className = 'btn';
+      btn.style.gap = '8px';
+      btn.innerHTML = `<span style="white-space:nowrap;">${label}</span><span style="white-space:nowrap;" class="${stateClass}">${stateText}</span>`;
+      btn.onclick = onClick;
+      parent.appendChild(btn);
+    }
+
+    function refreshConditionsSummary(now = performance.now()) {
+      updateTankAlertLatches(false);
+      const gndOver90 = isNgGndOver90s(now);
+      const cduMsgs = [1, 2]
+        .filter((idx) => filterState[idx].signalDisagree && gndOver90)
+        .map((idx) => `FLT ${idx}: FUEL FILTER SIGNALS DISAGREE`);
+
+      const eng1Mode = getShutoffValveVisualMode('eng', 1, now).toUpperCase();
+      const eng2Mode = getShutoffValveVisualMode('eng', 2, now).toUpperCase();
+      const spar1Mode = getShutoffValveVisualMode('spar', 1, now).toUpperCase();
+      const spar2Mode = getShutoffValveVisualMode('spar', 2, now).toUpperCase();
+      const knobSw = activeKnobName ? switches[activeKnobName] : null;
+      const xfeedMode = !isAircraftPowered
+        ? 'OFF'
+        : (knobSw?.isAnimating || knobSw?.forceDisagree)
+          ? 'BRIGHT'
+          : (knobSw?.isOn ? 'DIM' : 'OFF');
+
+      const totalKg = getTotalFuelKg();
+      const usingRsv = alertFlags.predictedBurnKg > (totalKg - alertFlags.enteredReservesKg);
+      const insuffFuel = alertFlags.predictedBurnKg > (totalKg - INSUFF_RESERVE_KG);
+
+      const activeAlerts = [
+        alertFlags.fuelFlow1 ? 'FF1' : '',
+        alertFlags.fuelFlow2 ? 'FF2' : '',
+        tankAlertLatches.m1Low ? 'M1 LOW' : '',
+        tankAlertLatches.m2Low ? 'M2 LOW' : '',
+        tankAlertLatches.ctrConfig ? 'CTR CONFIG' : '',
+        tankAlertLatches.imbalActive ? 'IMBAL' : '',
+        alertFlags.fuelDisagree ? 'DISAGREE' : '',
+        usingRsv ? 'RSV FUEL' : '',
+        insuffFuel ? 'INSUFF' : ''
+      ].filter(Boolean);
+
+      condBoxEl.innerHTML = [
+        `<div><strong>Yakıt (KG):</strong> CTR:${fuelQty.ctr} | M1:${fuelQty.m1} | M2:${fuelQty.m2} | TOT:${totalKg}</div>`,
+        `<div><strong>DU Uyarılar:</strong> ${activeAlerts.length ? `<span class="st-warn">${activeAlerts.join(', ')}</span>` : 'Yok'}</div>`,
+        `<div><strong>NG Koşulu:</strong> ${isOnGround ? 'ON GND' : 'AIR'} | &gt;90s: <span class="${gndOver90 ? 'st-on' : 'st-off'}">${gndOver90 ? 'EVET' : 'HAYIR'}</span></div>`,
+        `<div><strong>ENG / SPAR:</strong> E1:${eng1Mode} E2:${eng2Mode} | S1:${spar1Mode} S2:${spar2Mode} | XF:${xfeedMode}</div>`,
+        `<div><strong>CDU Engine MAINT:</strong> ${cduMsgs.length ? `<span class="st-warn">${cduMsgs.join(' / ')}</span>` : 'Yok'}</div>`
+      ].join('');
+    }
+
+    function updateHUD() {
+      hudSectionsEl.innerHTML = '';
+
+      const secPower = makeSection('Güç');
+      addHudBtn(
+        secPower,
+        'AIRCRAFT POWER',
+        isAircraftPowered ? 'ON' : 'OFF',
+        isAircraftPowered ? 'st-on' : 'st-off',
+        () => setAircraftPower(!isAircraftPowered)
+      );
+      hudSectionsEl.appendChild(secPower);
+
+      const secEngFire = makeSection('Start Lever ve Fire Switch');
+      [1, 2].forEach((idx) => {
+        const ctrl = engineControls[idx];
+        addHudBtn(
+          secEngFire,
+          `ENG ${idx} START LEVER`,
+          ctrl.startLeverIdle ? 'IDLE (OPEN)' : 'CUTOFF (CLOSED)',
+          ctrl.startLeverIdle ? 'st-on' : 'st-warn',
+          () => toggleStartLever(idx)
+        );
+        addHudBtn(
+          secEngFire,
+          `ENG ${idx} FIRE SWITCH`,
+          ctrl.fireSwitchPulled ? 'PULLED (CLOSE)' : 'NORM',
+          ctrl.fireSwitchPulled ? 'st-off' : 'st-on',
+          () => toggleFireSwitch(idx)
+        );
+      });
+      hudSectionsEl.appendChild(secEngFire);
+
+      const secAlerts = makeSection('DU Uyarıları (1, 5, Valf Disagree)');
+      addHudBtn(
+        secAlerts,
+        '1. ENG 1 FUEL FLOW',
+        alertFlags.fuelFlow1 ? 'AMBER' : 'OK',
+        alertFlags.fuelFlow1 ? 'st-warn' : 'st-on',
+        () => {
+          alertFlags.fuelFlow1 = !alertFlags.fuelFlow1;
+          drawFuelQuantityDisplay();
+          updateHUD();
+        }
+      );
+      addHudBtn(
+        secAlerts,
+        '1. ENG 2 FUEL FLOW',
+        alertFlags.fuelFlow2 ? 'AMBER' : 'OK',
+        alertFlags.fuelFlow2 ? 'st-warn' : 'st-on',
+        () => {
+          alertFlags.fuelFlow2 = !alertFlags.fuelFlow2;
+          drawFuelQuantityDisplay();
+          updateHUD();
+        }
+      );
+      addHudBtn(
+        secAlerts,
+        '5. FUEL DISAGREE (FMCS/FQIS)',
+        alertFlags.fuelDisagree ? 'AMBER' : 'OK',
+        alertFlags.fuelDisagree ? 'st-warn' : 'st-on',
+        () => {
+          alertFlags.fuelDisagree = !alertFlags.fuelDisagree;
+          drawFuelQuantityDisplay();
+          updateHUD();
+        }
+      );
+      [1, 2].forEach((idx) => {
+        const ev = valveState.eng[idx];
+        const sv = valveState.spar[idx];
+        addHudBtn(
+          secAlerts,
+          `ENG ${idx} VALVE DISAGREE`,
+          ev.leverOrFireDisagree ? 'BRIGHT' : 'SYNC',
+          ev.leverOrFireDisagree ? 'st-off' : 'st-on',
+          () => toggleShutoffDisagree('eng', idx)
+        );
+        addHudBtn(
+          secAlerts,
+          `SPAR ${idx} VALVE DISAGREE`,
+          sv.leverOrFireDisagree ? 'BRIGHT' : 'SYNC',
+          sv.leverOrFireDisagree ? 'st-off' : 'st-on',
+          () => toggleShutoffDisagree('spar', idx)
+        );
+      });
+      const knobSw = activeKnobName ? switches[activeKnobName] : null;
+      addHudBtn(
+        secAlerts,
+        'XFEED VALVE DISAGREE',
+        knobSw?.forceDisagree ? 'BRIGHT' : 'SYNC',
+        knobSw?.forceDisagree ? 'st-off' : 'st-on',
+        toggleXfeedDisagree
+      );
+      hudSectionsEl.appendChild(secAlerts);
+
+      const secFilters = makeSection('Filtre Bypass ve NG Koşulları');
+      addHudBtn(
+        secFilters,
+        'NG AIR / GND (4. IMBAL)',
+        isOnGround ? 'ON GND (INHIB)' : 'IN AIR (ACTIVE)',
+        isOnGround ? 'st-on' : 'st-warn',
+        () => {
+          isOnGround = !isOnGround;
+          if (isOnGround) gndSinceMs = performance.now();
+          updateTankAlertLatches(true);
+          drawFuelQuantityDisplay();
+          updateHUD();
+        }
+      );
+      addHudBtn(
+        secFilters,
+        'NG ON GND &gt; 90s',
+        isNgGndOver90s() ? 'ACTIVE' : 'SIMULATE',
+        isNgGndOver90s() ? 'st-on' : 'st-warn',
+        () => {
+          isOnGround = true;
+          gndSinceMs = performance.now() - NG_GND_DELAY_MS;
+          drawFuelQuantityDisplay();
+          updateHUD();
+        }
+      );
+
+      [1, 2].forEach((idx) => {
+        const f = filterState[idx];
+        const overDp = f.psid > FILTER_DP_THRESHOLD_PSID;
+        const cduMsg = f.signalDisagree && isNgGndOver90s();
+
+        addHudBtn(
+          secFilters,
+          `FLT ${idx} ΔP (${f.psid.toFixed(1)} PSID)`,
+          overDp ? '>11.5 BYP' : '≤11.5 OK',
+          overDp ? 'st-off' : 'st-on',
+          () => {
+            f.psid = overDp ? 2.0 : 13.0;
+            updateHUD();
+          }
+        );
+
+        addHudBtn(
+          secFilters,
+          `FLT ${idx} SIG DISAGREE`,
+          f.signalDisagree ? (cduMsg ? 'CDU MAINT' : 'WAIT >90s') : 'OK',
+          f.signalDisagree ? 'st-warn' : 'st-on',
+          () => {
+            f.signalDisagree = !f.signalDisagree;
+            updateHUD();
+          }
+        );
+      });
+      hudSectionsEl.appendChild(secFilters);
+
+      const secPumps = makeSection('Pompalar ve Crossfeed');
+      getAllControlNames().forEach((name) => {
+        const sw = switches[name];
+        const isOn = sw ? sw.isOn : false;
+        const axisLabel = (sw?.axisOverride || activeAxis).toUpperCase();
+        const onLabel = sw?.isKnob ? (sw.knobOnDeg ?? -90) : onDeltaDeg;
+        const offLabel = sw?.isKnob ? 0 : offDeltaDeg;
+        const label = name.replace('PumpSwitch_', '');
+        addHudBtn(
+          secPumps,
+          `${label} [${axisLabel}]`,
+          isOn ? `ON (${onLabel}°)` : `OFF (${offLabel}°)`,
+          isOn ? 'st-on' : 'st-off',
+          () => toggleSwitch(name)
+        );
+      });
+      hudSectionsEl.appendChild(secPumps);
+
+      refreshConditionsSummary();
+      refreshAnnunciators();
+    }
+
+    function toggleSwitch(name) {
+      const sw = switches[name];
+      if (!sw) return;
+      const wasOn = sw.isOn;
+      sw.isOn = !sw.isOn;
+      computeTargets(sw, false);
+
+      if (!wasOn && sw.isOn && (name === 'PumpSwitch_CTR_L' || name === 'PumpSwitch_CTR_R')) {
+        triggerCenterBlink(name);
+      }
+
+      updateTankAlertLatches(true);
+      drawFuelQuantityDisplay();
+      updateHUD();
+    }
+
+    const startTest = () => { isTesting = true; btnTest.classList.add('active'); refreshAnnunciators(); };
+    const stopTest = () => { isTesting = false; btnTest.classList.remove('active'); refreshAnnunciators(); };
+    btnTest.addEventListener('pointerdown', startTest);
+    window.addEventListener('pointerup', stopTest);
+    btnTest.addEventListener('pointerleave', stopTest);
+
+    const loader = new GLTFLoader();
+    loader.load(
+      './FuelControlPanel.glb',
+      (gltf) => {
+        scene.add(gltf.scene);
+        gltf.scene.updateMatrixWorld(true);
+
+        const box = new THREE.Box3().setFromObject(gltf.scene);
+        modelCenter = box.getCenter(new THREE.Vector3());
+        const size = box.getSize(new THREE.Vector3());
+        modelMaxDim = Math.max(size.x, size.y, size.z) || 1;
+        focusFrontView();
+
+        protectedMeshes.clear();
+        lockedDarkMeshes.clear();
+        fuelTempNeedle = null;
+        Object.keys(pressableAnnuns).forEach((k) => delete pressableAnnuns[k]);
+        const namedLowObjs = [];
+        const fallbackLowCandidates = [];
+
+        gltf.scene.traverse((obj) => {
+          if (obj.isMesh) {
+            const nameLower = obj.name.toLowerCase();
+            if (nameLower.includes('needle') || nameLower.includes('centercap') || nameLower.includes('fueltemp')) {
+              protectedMeshes.add(obj);
+            }
+          }
+
+          if (obj.name === 'FuelTemp_Needle' || obj.name.toLowerCase().includes('fueltemp_needle')) {
+            fuelTempNeedle = {
+              obj,
+              baseRotX: obj.rotation.x,
+              targetX: obj.rotation.x,
+              isAnimating: false
+            };
+          }
+
+          if (LOW_ANNUN_NAMES.includes(obj.name)) {
+            namedLowObjs.push(obj);
+          }
+
+          if (ALL_PRESSABLE_ANNUN_NAMES.includes(obj.name)) {
+            registerPressableAnnun(obj.name, obj);
+          }
+
+          const idText = `${obj.name} ${obj.parent ? obj.parent.name : ''}`.toLowerCase();
+          const isKnownAnnun =
+            ALL_PRESSABLE_ANNUN_NAMES.includes(obj.name) ||
+            (obj.parent && ALL_PRESSABLE_ANNUN_NAMES.includes(obj.parent.name));
+
+          if (obj.isMesh && !protectedMeshes.has(obj) && !isKnownAnnun && (idText.includes('low_press') || idText.includes('lowpressure') || idText.includes('annun_low') || idText.includes('low'))) {
+            if (!idText.includes('valve') && !idText.includes('filter') && !idText.includes('spar') && !idText.includes('eng') && !idText.includes('xfeed')) {
+              if (Array.isArray(obj.material)) {
+                obj.material = obj.material.map((m) => m.clone());
+              } else if (obj.material) {
+                obj.material = obj.material.clone();
+              }
+              fallbackLowCandidates.push(obj);
+            }
+          }
+
+          if (PUMP_SWITCH_NAMES.includes(obj.name)) {
+            const baseRot = { x: obj.rotation.x, y: obj.rotation.y, z: obj.rotation.z };
+            const sw = {
+              obj,
+              baseRot,
+              isKnob: false,
+              axisOverride: null,
+              offVal: baseRot[activeAxis],
+              onVal: baseRot[activeAxis],
+              targetVal: baseRot[activeAxis],
+              isOn: false,
+              isAnimating: false
+            };
+            computeTargets(sw, true);
+            switches[obj.name] = sw;
+          }
+
+          if (!activeKnobName && KNOB_CANDIDATES.includes(obj.name)) {
+            activeKnobName = obj.name;
+            const baseRot = { x: obj.rotation.x, y: obj.rotation.y, z: obj.rotation.z };
+            const knobSw = {
+              obj,
+              baseRot,
+              isKnob: true,
+              axisOverride: 'x',
+              knobOnDeg: -90,
+              offVal: baseRot.x,
+              onVal: baseRot.x + THREE.MathUtils.degToRad(-90),
+              targetVal: baseRot.x,
+              isOn: false,
+              isAnimating: false,
+              valveOpen: false,
+              transitUntil: 0,
+              forceDisagree: false
+            };
+            computeTargets(knobSw, true);
+            switches[obj.name] = knobSw;
+          }
+        });
+
+        bindLowIndicatorsByNameOrPosition(namedLowObjs, fallbackLowCandidates);
+        updateNeedleTarget(true);
+        updateTankAlertLatches(false);
+        drawFuelQuantityDisplay();
+        updateHUD();
+        logEl.innerHTML = `<span class="st-on">GLB yüklendi</span> | POWER: <span class="st-off">OFF</span> | Yakıt: <strong>${getTotalFuelKg()} KG</strong>`;
+      },
+      undefined,
+      (error) => {
+        showErr(`./FuelControlPanel.glb yüklenemedi (${error?.message || 'Ağ/GLTF hatası'}).`);
+      }
+    );
+
+    const raycaster = new THREE.Raycaster();
+    const pointer = new THREE.Vector2();
+    let downPos = { x: 0, y: 0 };
+    let activeHeldAnnun = null;
+
+    function hitTestControls(clientX, clientY) {
+      const rect = renderer.domElement.getBoundingClientRect();
+      pointer.x = ((clientX - rect.left) / rect.width) * 2 - 1;
+      pointer.y = -((clientY - rect.top) / rect.height) * 2 + 1;
+      raycaster.setFromCamera(pointer, camera);
+
+      const annunEntries = Object.values(pressableAnnuns);
+      if (annunEntries.length) {
+        const annunRoots = annunEntries.map((b) => b.rootObj);
+        const annunHits = raycaster.intersectObjects(annunRoots, true);
+        if (annunHits.length > 0) {
+          let cur = annunHits[0].object;
+          while (cur) {
+            const found = annunEntries.find((b) => b.rootObj === cur || b.meshes.some((m) => m.mesh === cur));
+            if (found) return { type: 'annun', item: found };
+            cur = cur.parent;
+          }
+        }
+      }
+
+      const switchObjs = Object.values(switches).map((s) => s.obj);
+      const swHits = raycaster.intersectObjects(switchObjs, true);
+      if (swHits.length > 0) {
+        let cur = swHits[0].object;
+        while (cur && !switches[cur.name]) {
+          cur = cur.parent;
+        }
+        if (cur && switches[cur.name]) {
+          return { type: 'switch', name: cur.name };
+        }
+      }
+
+      return null;
+    }
+
+    renderer.domElement.addEventListener('pointerdown', (e) => {
+      downPos = { x: e.clientX, y: e.clientY };
+      const hit = hitTestControls(e.clientX, e.clientY);
+      if (hit && hit.type === 'annun') {
+        activeHeldAnnun = hit.item;
+        activeHeldAnnun.held = true;
+        refreshAnnunciators();
+      }
+    });
+
+    renderer.domElement.addEventListener('pointermove', (e) => {
+      if (!activeHeldAnnun) return;
+      const dist = Math.hypot(e.clientX - downPos.x, e.clientY - downPos.y);
+      if (dist > 8) {
+        activeHeldAnnun.held = false;
+        refreshAnnunciators();
+        activeHeldAnnun = null;
+      }
+    });
+
+    renderer.domElement.addEventListener('pointerup', (e) => {
+      const dist = Math.hypot(e.clientX - downPos.x, e.clientY - downPos.y);
+
+      if (activeHeldAnnun) {
+        activeHeldAnnun.held = false;
+        refreshAnnunciators();
+        activeHeldAnnun = null;
+        return;
+      }
+
+      if (dist > 5) return;
+      const hit = hitTestControls(e.clientX, e.clientY);
+      if (hit && hit.type === 'switch') {
+        toggleSwitch(hit.name);
+      }
+    });
+
+    window.addEventListener('pointerup', () => {
+      if (activeHeldAnnun) {
+        activeHeldAnnun.held = false;
+        activeHeldAnnun = null;
+        refreshAnnunciators();
+      }
+      releaseAllPressableAnnuns();
+    });
+
+    renderer.domElement.addEventListener('pointerleave', () => {
+      if (activeHeldAnnun) {
+        activeHeldAnnun.held = false;
+        refreshAnnunciators();
+        activeHeldAnnun = null;
+      }
+    });
+
+    function animate(now = performance.now()) {
+      requestAnimationFrame(animate);
+      Object.values(switches).forEach((sw) => {
+        if (!sw.isAnimating) return;
+        const axis = sw.axisOverride || activeAxis;
+        const curVal = sw.obj.rotation[axis];
+        const diff = sw.targetVal - curVal;
+        if (Math.abs(diff) < 0.0005) {
+          sw.obj.rotation[axis] = sw.targetVal;
+          sw.isAnimating = false;
+        } else {
+          sw.obj.rotation[axis] = curVal + diff * 0.22;
+        }
+      });
+
+      if (fuelTempNeedle && fuelTempNeedle.isAnimating) {
+        const curX = fuelTempNeedle.obj.rotation.x;
+        const diffX = fuelTempNeedle.targetX - curX;
+        if (Math.abs(diffX) < 0.0005) {
+          fuelTempNeedle.obj.rotation.x = fuelTempNeedle.targetX;
+          fuelTempNeedle.isAnimating = false;
+        } else {
+          fuelTempNeedle.obj.rotation.x = curX + diffX * 0.18;
+        }
+      }
+
+      refreshAnnunciators(now);
+      refreshConditionsSummary(now);
+      controls.update();
+      renderer.render(scene, camera);
+    }
+    animate();
+
+    window.addEventListener('resize', () => {
+      camera.aspect = Math.max(1, wrap.clientWidth) / Math.max(1, wrap.clientHeight);
+      camera.updateProjectionMatrix();
+      renderer.setSize(wrap.clientWidth, wrap.clientHeight);
+    });
+  </script>
+</body>
+</html>
